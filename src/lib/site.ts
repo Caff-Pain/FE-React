@@ -13,7 +13,3 @@ export const NAV = [
   { to: "/faq", label: "Q&A" },
   { to: "/contact", label: "문의" },
 ];
-
-// 백엔드를 연결하면 빈 문자열로 바꾼다
-export const PREVIEW_NOTICE =
-  "아직 카카오와 연결하지 않은 미리보기예요. 입력한 정보는 이 브라우저에만 저장돼요.";
