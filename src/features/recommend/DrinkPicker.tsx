@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { DrinkIcon } from "../../components/ui/DrinkIcon";
-import type { Brand, Drink } from "./types";
+import type { Brand, Drink } from "../catalog/types";
 
 // 아까 마신 음료 고르기
 export function DrinkPicker({

@@ -1,6 +1,7 @@
 // 백엔드와 통신하는 공통 부분
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const TOKEN = "caffpain.token";
+const TIMEOUT_MS = 20_000;
 
 export class ApiError extends Error {
   // 서버에 닿지 못했으면 status는 0
@@ -54,6 +55,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     throw new ApiError(0, "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.");

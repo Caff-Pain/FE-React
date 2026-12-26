@@ -2,7 +2,8 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import * as api from "../../api/account";
 import { ApiError } from "../../api/client";
 import type { Account } from "../profile/types";
-import { GUEST } from "./guest";
+import { clearDay } from "../recommend/dayLog";
+import { endGuest, GUEST, isGuest, rememberGuest } from "./guest";
 
 // loading: 로그인 확인 중, offline: 서버에 닿지 못함, signup: 카카오 로그인은 했고 프로필이 없음
 type Status = "loading" | "offline" | "signup" | "ready";
@@ -22,7 +23,7 @@ const AuthContext = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
-  const [status, setStatus] = useState<Status>(() => (api.hasSession() ? "loading" : "ready"));
+  const [status, setStatus] = useState<Status>("loading");
   // 확인이 겹치면 마지막 결과만 쓴다
   const latest = useRef(0);
 
@@ -44,7 +45,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // 새로고침해도 로그인 상태 유지
   useEffect(() => {
-    if (api.hasSession()) void retry();
+    if (api.hasSession()) {
+      void retry();
+      return;
+    }
+    if (isGuest()) setAccount(GUEST);
+    setStatus("ready");
   }, [retry]);
 
   const auth = useMemo<Auth>(
@@ -57,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           await api.finishKakaoLogin(code, nonce);
           const found = await api.loadAccount();
+          endGuest();
           setAccount(found);
           setStatus(found ? "ready" : "signup");
           return found;
@@ -66,7 +73,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       // 체험 프로필은 저장하지 않는다
-      startAsGuest: () => setAccount(GUEST),
+      startAsGuest: () => {
+        rememberGuest();
+        setAccount(GUEST);
+      },
       save: async (next) => {
         const saved = next.guest ? next : await api.saveAccount(next);
         setAccount(saved);
@@ -76,10 +86,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 화면에 남은 개인정보까지 비우려고 페이지를 새로 연다
       signOut: () => {
         api.signOut();
+        endGuest();
+        clearDay();
         window.location.assign("/");
       },
       withdraw: async (next) => {
         await api.withdraw();
+        clearDay();
         window.location.assign(next);
       },
     }),

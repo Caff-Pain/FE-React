@@ -7,6 +7,8 @@ import { CallbackPage } from "./features/auth/CallbackPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RequireAuth } from "./features/auth/RequireAuth";
 import { SignupPage } from "./features/auth/SignupPage";
+import { CatalogProvider } from "./features/catalog/CatalogContext";
+import { BrandPage, BrandsPage, PickPage } from "./features/catalog/CatalogPages";
 import { SettingsPage } from "./features/profile/SettingsPage";
 import { RecommendPage } from "./features/recommend/RecommendPage";
 import { ContactPage } from "./features/site/ContactPage";
@@ -22,6 +24,7 @@ export function App() {
 
   return (
     <AuthProvider>
+      <CatalogProvider>
       <a
         href="#main"
         className="sr-only z-50 bg-honey px-4 py-3 font-bold focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -32,6 +35,9 @@ export function App() {
       <main id="main" className="min-h-[60vh]">
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/brands" element={<BrandsPage />} />
+          <Route path="/brands/:id" element={<BrandPage />} />
+          <Route path="/picks/:id" element={<PickPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/criteria" element={<CriteriaPage />} />
           <Route path="/faq" element={<FaqPage />} />
@@ -61,6 +67,7 @@ export function App() {
         </Routes>
       </main>
       <Footer />
+      </CatalogProvider>
     </AuthProvider>
   );
 }
