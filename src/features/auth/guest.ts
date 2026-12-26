@@ -15,3 +15,30 @@ export const GUEST: Account = {
     maxSizeMl: 355,
   },
 };
+
+// 새로고침해도 체험이 이어지게 이 탭에만 표시해 둔다. 바꾼 프로필은 저장하지 않는다
+const KEY = "caffpain.guest";
+
+export function isGuest(): boolean {
+  try {
+    return sessionStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function rememberGuest() {
+  try {
+    sessionStorage.setItem(KEY, "1");
+  } catch {
+    // 새로고침하면 체험이 끝난다
+  }
+}
+
+export function endGuest() {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // 저장된 것도 없다
+  }
+}
