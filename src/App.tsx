@@ -6,6 +6,7 @@ import { AuthProvider } from "./features/auth/AuthContext";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RequireAuth } from "./features/auth/RequireAuth";
 import { SignupPage } from "./features/auth/SignupPage";
+import { SettingsPage } from "./features/profile/SettingsPage";
 import { RecommendPage } from "./features/recommend/RecommendPage";
 import { ContactPage } from "./features/site/ContactPage";
 import { HomePage } from "./features/site/HomePage";
@@ -43,6 +44,14 @@ export function App() {
             element={
               <RequireAuth>
                 <RecommendPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/app/settings"
+            element={
+              <RequireAuth>
+                <SettingsPage />
               </RequireAuth>
             }
           />
