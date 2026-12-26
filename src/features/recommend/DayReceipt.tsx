@@ -1,6 +1,7 @@
 import type { Profile } from "../profile/types";
 import type { Remaining } from "./recommend";
-import type { Drink } from "./types";
+import { amount } from "../catalog/format";
+import type { Drink } from "../catalog/types";
 
 function Gauge({ label, unit, goal, left }: { label: string; unit: string; goal: number | null; left: number | null }) {
   if (goal === null || left === null) {
@@ -57,7 +58,7 @@ export function DayReceipt({
               <div>
                 <p className="font-bold">{d.name}</p>
                 <p className="text-mocha">
-                  당류 {d.sugarG} g, 카페인 {d.caffeineMg} mg
+                  당류 {amount(d.sugarG, "g")}, 카페인 {amount(d.caffeineMg, "mg")}
                 </p>
               </div>
               {onRemove && (
@@ -76,6 +77,9 @@ export function DayReceipt({
       <div className="mt-5 space-y-4">
         <Gauge label="당류" unit="g" goal={profile.sugarGoalG} left={remaining.sugarG} />
         <Gauge label="카페인" unit="mg" goal={profile.caffeineGoalMg} left={remaining.caffeineMg} />
+        {consumed.some((d) => d.sugarG === null || d.caffeineMg === null) && (
+          <p className="text-sm text-mocha">수치를 공개하지 않은 음료가 있어 실제로는 더 적게 남았을 수 있어요.</p>
+        )}
       </div>
     </div>
   );

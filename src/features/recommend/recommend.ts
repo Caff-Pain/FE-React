@@ -1,6 +1,8 @@
 import { hasDiabetes } from "../profile/rules";
 import type { Allergen, Profile, Temp } from "../profile/types";
-import type { Brand, Check, Drink, Result } from "./types";
+import { amount, round1 } from "../catalog/format";
+import type { Brand, Drink } from "../catalog/types";
+import type { Check, Result } from "./types";
 
 const STALE_DAYS = 14;
 
@@ -14,25 +16,28 @@ export interface Remaining {
   caffeineMg: number | null;
 }
 
+// 사용자가 있는 곳의 오늘 날짜 (YYYY-MM-DD)
+export const today = () => new Date().toLocaleDateString("sv-SE");
+
 // 확인한 지 14일이 지난 수치는 믿지 않는다
-export function isStale(checkedAt: string, today: string): boolean {
-  return (Date.parse(today) - Date.parse(checkedAt)) / 864e5 > STALE_DAYS;
+export function isStale(checkedAt: string, date: string): boolean {
+  return (Date.parse(date) - Date.parse(checkedAt)) / 864e5 > STALE_DAYS;
 }
 
 // 하루 목표에서 아까 마신 음료를 뺀 양. 목표가 없으면 null
 export function remainingAfter(profile: Profile, consumed: Drink[]): Remaining {
-  const left = (goal: number | null, used: number) => (goal === null ? null : goal - used);
+  const left = (goal: number | null, used: number) => (goal === null ? null : round1(goal - used));
   return {
-    sugarG: left(profile.sugarGoalG, consumed.reduce((sum, d) => sum + d.sugarG, 0)),
-    caffeineMg: left(profile.caffeineGoalMg, consumed.reduce((sum, d) => sum + d.caffeineMg, 0)),
+    sugarG: left(profile.sugarGoalG, consumed.reduce((sum, d) => sum + (d.sugarG ?? 0), 0)),
+    caffeineMg: left(profile.caffeineGoalMg, consumed.reduce((sum, d) => sum + (d.caffeineMg ?? 0), 0)),
   };
 }
 
-function limitCheck(label: string, amount: number, unit: string, limit: number | null, stale: boolean): Check {
-  const value = `${amount} ${unit}`;
+function limitCheck(label: string, used: number | null, unit: string, limit: number | null, stale: boolean): Check {
+  const value = amount(used, unit);
   if (stale) return { label, status: "unknown", value: "다시 확인 필요" };
-  if (limit === null) return { label, status: "unknown", value };
-  return { label, status: amount <= Math.max(limit, 0) ? "pass" : "fail", value };
+  if (used === null || limit === null) return { label, status: "unknown", value };
+  return { label, status: used <= Math.max(limit, 0) ? "pass" : "fail", value };
 }
 
 function allergyCheck(drink: Drink, avoid: Allergen[], stale: boolean): Check {
@@ -54,9 +59,9 @@ export function judge(
   profile: Profile,
   remaining: Remaining,
   wish: Wish,
-  today: string,
+  date: string,
 ): Result {
-  const stale = isStale(drink.checkedAt, today);
+  const stale = isStale(drink.checkedAt, date);
   const checks: Check[] = [
     limitCheck("당류", drink.sugarG, "g", remaining.sugarG, stale),
     limitCheck("카페인", drink.caffeineMg, "mg", remaining.caffeineMg, stale),
@@ -80,13 +85,12 @@ export function judge(
   return { brand, drink, checks, passed: checks.filter((c) => c.status === "pass").length };
 }
 
-// 바꾸기 전: AI가 많이 언급한 순서대로 브랜드의 대표 음료
+// 바꾸기 전: AI가 많이 언급한 순서대로 브랜드의 첫 음료
 export function byAiOrder(brands: Brand[], drinks: Drink[], check: (d: Drink, b: Brand) => Result): Result[] {
   return [...brands]
     .sort((a, b) => b.aiMentions - a.aiMentions)
     .flatMap((brand) => {
-      const own = drinks.filter((d) => d.brandId === brand.id);
-      const pick = own.find((d) => d.signature) ?? own[0];
+      const pick = drinks.find((d) => d.brandId === brand.id);
       return pick ? [check(pick, brand)] : [];
     });
 }
@@ -97,11 +101,13 @@ export function byFit(
   drinks: Drink[],
   profile: Profile,
   check: (d: Drink, b: Brand) => Result,
-): { results: Result[]; excluded: Result[] } {
+): { results: Result[]; excluded: Result[]; all: Result[] } {
   const all = drinks.flatMap((d) => {
     const brand = brands.find((b) => b.id === d.brandId);
     return brand ? [check(d, brand)] : [];
   });
+  // 값이 없는 음료는 뒤로 보낸다
+  const less = (a: number | null, b: number | null) => (a ?? 1e9) - (b ?? 1e9);
   // 피할 성분이 있거나 확인할 수 없는 음료는 추천하지 않는다
   const allergyOk = (r: Result) => r.checks[2].status === "pass";
   const sugarFirst = hasDiabetes(profile.health.diabetes) || profile.health.diabetes === "pre";
@@ -109,14 +115,14 @@ export function byFit(
 
   const order = (a: Result, b: Result) =>
     b.passed - a.passed ||
-    (sugarFirst ? a.drink.sugarG - b.drink.sugarG : 0) ||
-    (caffeineFirst ? a.drink.caffeineMg - b.drink.caffeineMg : 0) ||
+    (sugarFirst ? less(a.drink.sugarG, b.drink.sugarG) : 0) ||
+    (caffeineFirst ? less(a.drink.caffeineMg, b.drink.caffeineMg) : 0) ||
     b.brand.aiMentions - a.brand.aiMentions ||
-    a.drink.sugarG - b.drink.sugarG;
+    less(a.drink.sugarG, b.drink.sugarG);
 
   const best = new Map<string, Result>();
   for (const r of all.filter(allergyOk).sort(order)) {
     if (!best.has(r.brand.id)) best.set(r.brand.id, r);
   }
-  return { results: [...best.values()], excluded: all.filter((r) => !allergyOk(r)) };
+  return { results: [...best.values()], excluded: all.filter((r) => !allergyOk(r)), all };
 }

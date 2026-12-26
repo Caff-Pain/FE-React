@@ -3,26 +3,37 @@ import { Link } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { RadioGroup } from "../../components/ui/Choice";
 import { Notice } from "../../components/ui/Notice";
-import { SITE } from "../../lib/site";
 import { usePageTitle } from "../../lib/usePageTitle";
 import { useAuth } from "../auth/AuthContext";
 import type { Account, Temp } from "../profile/types";
 import { DayReceipt } from "./DayReceipt";
 import { DrinkPicker } from "./DrinkPicker";
-import { byAiOrder, byFit, judge, remainingAfter } from "./recommend";
+import { byAiOrder, byFit, judge, remainingAfter, today } from "./recommend";
 import { ResultRow, TopResult } from "./ResultCard";
-import { BRANDS, DRINKS, SAMPLE_DATE } from "./sampleCatalog";
-import type { Brand, Drink } from "./types";
+import { WithCatalog } from "../catalog/CatalogContext";
+import { GenRankSource } from "../catalog/GenRankLink";
+import type { Brand, Catalog, Drink } from "../catalog/types";
+import { BrandFit } from "./BrandFit";
+import { useDay } from "./dayLog";
 
 export function RecommendPage() {
+  usePageTitle("내 추천");
   const { account } = useAuth();
-  return account ? <Recommend account={account} /> : null;
+  if (!account) return null;
+  return (
+    <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8 md:py-14">
+      <h1 className="text-3xl font-bold">{account.nickname} 님의 다음 한 잔</h1>
+      <WithCatalog>{(catalog) => <Recommend account={account} catalog={catalog} />}</WithCatalog>
+    </div>
+  );
 }
 
-function Recommend({ account }: { account: Account }) {
-  usePageTitle("내 추천");
+function Recommend({ account, catalog }: { account: Account; catalog: Catalog }) {
+  const { brands, drinks } = catalog;
   const { profile } = account;
-  const [consumed, setConsumed] = useState<Drink[]>([]);
+  const [day, setDay] = useDay();
+  const consumed = useMemo(() => day.flatMap((id) => drinks.find((d) => d.id === id) ?? []), [day, drinks]);
+  const setConsumed = (next: Drink[]) => setDay(next.map((d) => d.id));
   const [applied, setApplied] = useState(false);
   // 오늘만 바꾸는 값. 프로필은 그대로 둔다
   const [temp, setTemp] = useState<Temp>(profile.temp);
@@ -30,22 +41,21 @@ function Recommend({ account }: { account: Account }) {
   const [lowSugar, setLowSugar] = useState(false);
 
   const remaining = remainingAfter(profile, consumed);
-  const { results, excluded } = useMemo(() => {
+  const { ai, fit } = useMemo(() => {
     const check = (d: Drink, b: Brand) =>
-      judge(d, b, profile, remainingAfter(profile, consumed), { temp, maxSizeMl }, SAMPLE_DATE);
-    return applied
-      ? byFit(BRANDS, DRINKS, profile, check)
-      : { results: byAiOrder(BRANDS, DRINKS, check), excluded: [] };
-  }, [applied, consumed, maxSizeMl, profile, temp]);
+      judge(d, b, profile, remainingAfter(profile, consumed), { temp, maxSizeMl }, today());
+    return { ai: byAiOrder(brands, drinks, check), fit: byFit(brands, drinks, profile, check) };
+  }, [brands, consumed, drinks, maxSizeMl, profile, temp]);
+  const results = applied ? fit.results : ai;
+  const excluded = applied ? fit.excluded : [];
 
   const [top, ...rest] = results;
+  const picker = <DrinkPicker brands={brands} drinks={drinks} onPick={(d) => setConsumed([...consumed, d])} />;
   const watchesSugar = profile.health.diabetes !== "none" && profile.health.diabetes !== "no_answer";
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8 md:py-14">
-      <h1 className="text-3xl font-bold">{account.nickname} 님의 다음 한 잔</h1>
+    <>
       <div className="mt-5 space-y-3">
-        <Notice>화면을 확인하기 위한 예시 자료예요. 브랜드와 수치는 모두 가상이에요.</Notice>
         {account.guest && (
           <Notice>
             우유 알레르기가 있는 체험 프로필로 보고 있어요.{" "}
@@ -67,7 +77,15 @@ function Recommend({ account }: { account: Account }) {
             remaining={remaining}
             onRemove={(i) => setConsumed(consumed.filter((_, n) => n !== i))}
           />
-          <DrinkPicker brands={BRANDS} drinks={DRINKS} onPick={(d) => setConsumed([...consumed, d])} />
+          {consumed.length ? (
+            // 이미 골랐으면 접어 둬서 휴대폰에서도 결과가 바로 보이게 한다
+            <details>
+              <summary className="min-h-11 content-center font-bold underline underline-offset-4">마신 음료 더 넣기</summary>
+              <div className="mt-3">{picker}</div>
+            </details>
+          ) : (
+            picker
+          )}
         </div>
 
         <section aria-label="추천 결과">
@@ -121,11 +139,11 @@ function Recommend({ account }: { account: Account }) {
                 {applied ? "AI 추천 순서로 돌아가기" : "아까 마신 거까지 반영하기"}
               </Button>
               <h2 className="mt-8 mb-3 text-xl font-bold" aria-live="polite">
-                {applied ? "나에게 맞는 순서" : "AI가 많이 추천한 순서"}
+                {applied ? "나에게 맞는 순서" : "AI가 많이 추천한 카페 순서"}
               </h2>
               {top ? (
                 <>
-                  <TopResult result={top} />
+                  <TopResult result={top} catalog={catalog} onDrink={() => setConsumed([...consumed, top.drink])} />
                   <ul className="mt-3">
                     {rest.map((r) => (
                       <ResultRow key={r.drink.id} result={r} />
@@ -157,14 +175,13 @@ function Recommend({ account }: { account: Account }) {
             </>
           )}
 
-          <p className="mt-8 text-mocha">
-            알레르기 성분은 매장에서 섞일 수 있으니 주문할 때 다시 확인해 주세요. AI 추천 데이터 출처:{" "}
-            <a href={SITE.genrank} className="font-bold text-espresso underline underline-offset-4">
-              GenRank.com
-            </a>
+          {!lowSugar && applied && <BrandFit catalog={catalog} all={fit.all} />}
+          <p className="mt-8 mb-1 text-sm text-mocha">
+            알레르기 성분은 매장에서 섞일 수 있으니 주문할 때 다시 확인해 주세요.
           </p>
+          <GenRankSource catalog={catalog} />
         </section>
       </div>
-    </div>
+    </>
   );
 }
