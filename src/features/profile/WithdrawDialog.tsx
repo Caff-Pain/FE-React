@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { errorText } from "../../api/client";
 import { Button } from "../../components/ui/Button";
+import { Notice } from "../../components/ui/Notice";
 import { useAuth } from "../auth/AuthContext";
 
 const CONFIRM = "탈퇴";
 
 export function WithdrawDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { withdraw } = useAuth();
-  const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setText("");
+      setError(null);
       dialog.current?.showModal();
     } else {
       dialog.current?.close();
@@ -22,9 +25,13 @@ export function WithdrawDialog({ open, onClose }: { open: boolean; onClose: () =
 
   const leave = async () => {
     if (text !== CONFIRM) return;
-    // 먼저 홈으로 옮겨야 로그인 화면으로 튕기지 않는다
-    navigate("/", { state: { notice: "탈퇴했어요. 저장된 정보를 모두 지웠어요." } });
-    await withdraw();
+    setBusy(true);
+    try {
+      await withdraw("/?withdrawn=1");
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
   };
 
   return (
@@ -59,11 +66,18 @@ export function WithdrawDialog({ open, onClose }: { open: boolean; onClose: () =
           onChange={(e) => setText(e.target.value)}
           className="mt-2 min-h-12 w-full rounded border border-[#c9b5ab] px-4 text-lg outline-none focus:border-espresso"
         />
+        {error && (
+          <div className="mt-4">
+            <Notice kind="warn" role="alert">
+              {error}
+            </Notice>
+          </div>
+        )}
         <div className="mt-6 flex gap-3">
           <Button variant="outline" className="flex-1" onClick={onClose}>
             계속 쓰기
           </Button>
-          <Button type="submit" variant="danger" className="flex-1" disabled={text !== CONFIRM}>
+          <Button type="submit" variant="danger" className="flex-1" disabled={busy || text !== CONFIRM}>
             탈퇴하기
           </Button>
         </div>

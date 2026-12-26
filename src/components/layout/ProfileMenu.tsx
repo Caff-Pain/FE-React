@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation } from "react-router";
 import { useAuth } from "../../features/auth/AuthContext";
 import { healthSummary } from "../../features/profile/rules";
 import type { Account } from "../../features/profile/types";
@@ -10,7 +10,6 @@ const amount = (value: number | null, unit: string) => (value === null ? "정하
 // 로그인하면 로그인 버튼 자리에 나온다. 누르면 프로필이 작게 펼쳐진다
 export function ProfileMenu({ account }: { account: Account }) {
   const { signOut } = useAuth();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -39,12 +38,6 @@ export function ProfileMenu({ account }: { account: Account }) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-
-  const leave = async () => {
-    // 먼저 홈으로 옮겨야 로그인 화면으로 튕기지 않는다
-    navigate("/");
-    await signOut();
-  };
 
   return (
     <div ref={box} className="relative">
@@ -99,7 +92,7 @@ export function ProfileMenu({ account }: { account: Account }) {
             <ButtonLink to="/app/settings" className="flex-1">
               설정
             </ButtonLink>
-            <Button variant="outline" className="flex-1" onClick={leave}>
+            <Button variant="outline" className="flex-1" onClick={signOut}>
               {account.guest ? "체험 끝내기" : "로그아웃"}
             </Button>
           </div>

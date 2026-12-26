@@ -10,7 +10,7 @@ const link = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 items-center px-3 font-medium underline-offset-8 hover:underline ${isActive ? "font-bold underline decoration-2" : ""}`;
 
 export function Header() {
-  const { account } = useAuth();
+  const { account, status } = useAuth();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
@@ -34,7 +34,7 @@ export function Header() {
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           {account ? (
             <ProfileMenu account={account} />
-          ) : (
+          ) : status === "loading" ? null : (
             <>
               <Link to="/login" className="flex min-h-11 items-center px-2 font-bold hover:underline sm:px-3">
                 로그인

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useLocation } from "react-router";
+import { useSearchParams } from "react-router";
 import { Banner } from "../../components/ui/Banner";
 import { ButtonLink } from "../../components/ui/Button";
 import { Notice } from "../../components/ui/Notice";
@@ -12,15 +12,14 @@ import { MenuExample, ReceiptExample, ResultExample } from "../recommend/Example
 export function HomePage() {
   usePageTitle();
   const { account } = useAuth();
-  const { state } = useLocation();
-  const notice = (state as { notice?: string } | null)?.notice;
+  const [params] = useSearchParams();
   const start = account ? { to: "/app", label: "내 추천 보기" } : { to: "/signup", label: "회원가입" };
 
   return (
     <>
-      {notice && (
+      {params.has("withdrawn") && (
         <div className="mx-auto max-w-5xl px-5 py-4 sm:px-8">
-          <Notice role="status">{notice}</Notice>
+          <Notice role="status">탈퇴했어요. 저장된 정보를 모두 지웠어요.</Notice>
         </div>
       )}
       <Banner>

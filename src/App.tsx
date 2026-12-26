@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { Footer } from "./components/layout/Footer";
 import { Header } from "./components/layout/Header";
 import { AuthProvider } from "./features/auth/AuthContext";
+import { CallbackPage } from "./features/auth/CallbackPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RequireAuth } from "./features/auth/RequireAuth";
 import { SignupPage } from "./features/auth/SignupPage";
@@ -38,6 +39,7 @@ export function App() {
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/callback" element={<CallbackPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route
             path="/app"

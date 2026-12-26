@@ -1,72 +1,90 @@
-// 회원 기능의 서버 통신을 모아 둔 곳.
-// 지금은 서버 대신 이 브라우저에 저장한다. 백엔드를 붙일 때 이 파일의 함수 안쪽만 바꾸면 된다.
-//
-//   signInWithKakao  → GET /auth/kakao/login, POST /auth/exchange, GET /me/profile
-//   signUp, saveProfile → PUT /me/profile
-//   withdraw         → DELETE /me (아직 백엔드에 없음)
-import type { Account, Profile } from "../features/profile/types";
+// 로그인과 프로필의 서버 통신
+import type { Account, Health, Temp } from "../features/profile/types";
+import { ApiError, apiUrl, getToken, request, setToken } from "./client";
 
-const ACCOUNT = "caffpain.account";
-const SESSION = "caffpain.session";
+const NONCE = "caffpain.nonce";
 
-// 저장소를 쓸 수 없는 브라우저에서도 화면은 동작하게 한다
-const memory = new Map<string, string>();
-function read(key: string): string | null {
+// 백엔드가 주고받는 프로필 모양
+interface ProfileDto {
+  nickname: string;
+  birth_year: number;
+  weight_kg: number | null;
+  health_consent: boolean;
+  health: Health;
+  sugar_goal_g: number | null;
+  caffeine_goal_mg: number | null;
+  temp: Temp;
+  max_size_ml: number | null;
+}
+
+function toAccount(p: ProfileDto): Account {
+  return {
+    nickname: p.nickname,
+    guest: false,
+    profile: {
+      birthYear: p.birth_year,
+      weightKg: p.weight_kg,
+      healthConsent: p.health_consent,
+      health: p.health,
+      sugarGoalG: p.sugar_goal_g,
+      caffeineGoalMg: p.caffeine_goal_mg,
+      temp: p.temp,
+      maxSizeMl: p.max_size_ml,
+    },
+  };
+}
+
+function toDto({ nickname, profile: p }: Account): ProfileDto {
+  return {
+    nickname,
+    birth_year: p.birthYear,
+    weight_kg: p.weightKg,
+    health_consent: p.healthConsent,
+    health: p.health,
+    sugar_goal_g: p.sugarGoalG,
+    caffeine_goal_mg: p.caffeineGoalMg,
+    temp: p.temp,
+    max_size_ml: p.maxSizeMl,
+  };
+}
+
+export const hasSession = () => getToken() !== null;
+
+export function signOut() {
+  setToken(null);
+}
+
+// 카카오 로그인 화면으로 이동
+export function startKakaoLogin() {
+  const nonce = crypto.randomUUID();
+  sessionStorage.setItem(NONCE, nonce);
+  window.location.assign(apiUrl(`/auth/kakao/login?nonce=${nonce}`));
+}
+
+// 돌아온 값이 이 창에서 시작한 로그인인지 확인하고 토큰을 받는다
+export async function finishKakaoLogin(code: string, nonce: string | null): Promise<void> {
+  const saved = sessionStorage.getItem(NONCE);
+  sessionStorage.removeItem(NONCE);
+  if (!saved || saved !== nonce) throw new ApiError(400, "로그인 요청을 확인할 수 없어요. 처음부터 다시 해 주세요.");
+  const { access_token } = await request<{ access_token: string }>("POST", "/auth/exchange", { code });
+  setToken(access_token);
+}
+
+// 카카오 로그인은 했지만 프로필을 아직 입력하지 않았으면 null
+export async function loadAccount(): Promise<Account | null> {
   try {
-    return localStorage.getItem(key);
-  } catch {
-    return memory.get(key) ?? null;
+    return toAccount(await request<ProfileDto>("GET", "/me/profile"));
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
   }
 }
-function write(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    if (value === null) memory.delete(key);
-    else memory.set(key, value);
-  }
-}
 
-function readAccount(): Account | null {
-  const raw = read(ACCOUNT);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as Account;
-  } catch {
-    write(ACCOUNT, null);
-    return null;
-  }
-}
-
-// 새로고침해도 로그인 상태 유지
-export function restoreSession(): Account | null {
-  return read(SESSION) ? readAccount() : null;
-}
-
-// 가입한 적이 없으면 null
-export async function signInWithKakao(): Promise<Account | null> {
-  const account = readAccount();
-  if (account) write(SESSION, "1");
-  return account;
-}
-
-export async function signUp(nickname: string, profile: Profile): Promise<Account> {
-  const account: Account = { nickname, guest: false, profile };
-  write(ACCOUNT, JSON.stringify(account));
-  write(SESSION, "1");
-  return account;
-}
-
-export async function saveAccount(account: Account): Promise<void> {
-  write(ACCOUNT, JSON.stringify(account));
-}
-
-export async function signOut(): Promise<void> {
-  write(SESSION, null);
+export async function saveAccount(account: Account): Promise<Account> {
+  return toAccount(await request<ProfileDto>("PUT", "/me/profile", toDto(account)));
 }
 
 export async function withdraw(): Promise<void> {
-  write(SESSION, null);
-  write(ACCOUNT, null);
+  await request<void>("DELETE", "/me");
+  setToken(null);
 }

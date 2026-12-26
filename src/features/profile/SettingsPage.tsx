@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { errorText } from "../../api/client";
 import { Button, ButtonLink } from "../../components/ui/Button";
 import { Notice } from "../../components/ui/Notice";
 import { usePageTitle } from "../../lib/usePageTitle";
@@ -28,6 +29,7 @@ function Settings({ account }: { account: Account }) {
   const [tab, setTab] = useState<Tab>("health");
   const [draft, setDraft] = useState(account);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const { profile } = draft;
   const dirty = JSON.stringify(draft) !== JSON.stringify(account);
@@ -47,9 +49,15 @@ function Settings({ account }: { account: Account }) {
       nickname: draft.nickname.trim(),
       profile: { ...profile, health: profile.healthConsent ? profile.health : EMPTY_HEALTH },
     };
-    await save(next);
-    setDraft(next);
-    setMessage({ ok: true, text: account.guest ? "바꿨어요. 체험을 끝내면 사라져요." : "저장했어요." });
+    setSaving(true);
+    try {
+      setDraft(await save(next));
+      setMessage({ ok: true, text: account.guest ? "바꿨어요. 체험을 끝내면 사라져요." : "저장했어요." });
+    } catch (e) {
+      setMessage({ ok: false, text: errorText(e) });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -150,10 +158,10 @@ function Settings({ account }: { account: Account }) {
           )}
 
           <div className="sticky bottom-0 mt-12 flex flex-wrap items-center gap-4 border-t border-line bg-white py-4">
-            <Button type="submit" disabled={!dirty}>
+            <Button type="submit" disabled={!dirty || saving}>
               변경 저장
             </Button>
-            {dirty && (
+            {dirty && !saving && (
               <Button variant="quiet" onClick={() => edit(account)}>
                 되돌리기
               </Button>

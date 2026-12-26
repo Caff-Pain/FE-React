@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
+import { startKakaoLogin } from "../../api/account";
+import { errorText } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import { NumberField } from "../../components/ui/Choice";
 import { Notice } from "../../components/ui/Notice";
@@ -28,10 +30,10 @@ const EMPTY: Profile = {
 
 export function SignupPage() {
   usePageTitle("회원가입");
-  const { account, signUp } = useAuth();
+  const { account, status, save, withdraw } = useAuth();
   const navigate = useNavigate();
-  // -1은 카카오 확인 전
-  const [step, setStep] = useState(-1);
+  const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [nickname, setNickname] = useState("");
   const [birthYear, setBirthYear] = useState<number | null>(null);
@@ -40,10 +42,10 @@ export function SignupPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (step < 0) return;
+    if (status !== "signup") return;
     heading.current?.focus();
     window.scrollTo(0, 0);
-  }, [step]);
+  }, [step, status]);
 
   // 체험 중인 사람은 여기서 진짜 계정으로 넘어갈 수 있다
   if (account && !account.guest) return <Navigate to="/app" replace />;
@@ -51,6 +53,18 @@ export function SignupPage() {
   const go = (next: number) => {
     setError(null);
     setStep(next);
+  };
+
+  // 서버에 요청하는 동안 버튼을 막고, 실패하면 이유를 보여 준다
+  const run = async (action: () => Promise<unknown>) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
   };
 
   const submit = async () => {
@@ -76,11 +90,13 @@ export function SignupPage() {
     }
     const problem = goalError(profile);
     if (problem) return setError(problem);
-    await signUp(nickname.trim(), profile);
-    navigate("/app");
+    await run(async () => {
+      await save({ nickname: nickname.trim(), guest: false, profile });
+      navigate("/app");
+    });
   };
 
-  if (step < 0) {
+  if (status !== "signup") {
     return (
       <AuthLayout>
         <h1 className="text-3xl font-bold">회원가입</h1>
@@ -88,7 +104,7 @@ export function SignupPage() {
           카카오 계정으로 가입하고, 추천에 쓸 정보를 한 번만 입력하면 돼요. 1분 정도 걸려요.
         </p>
         <div className="mt-8">
-          <KakaoButton label="카카오로 가입하기" onClick={() => go(0)} />
+          <KakaoButton label="카카오로 가입하기" onClick={startKakaoLogin} />
         </div>
         <p className="mt-8">
           이미 가입했나요?{" "}
@@ -208,10 +224,16 @@ export function SignupPage() {
           </div>
         )}
         <div className="mt-10 flex gap-3">
-          <Button variant="outline" onClick={() => go(step - 1)}>
-            이전
-          </Button>
-          <Button type="submit" className="flex-1">
+          {step === 0 ? (
+            <Button variant="outline" disabled={busy} onClick={() => void run(() => withdraw("/"))}>
+              가입 취소
+            </Button>
+          ) : (
+            <Button variant="outline" disabled={busy} onClick={() => go(step - 1)}>
+              이전
+            </Button>
+          )}
+          <Button type="submit" className="flex-1" disabled={busy}>
             {step === 3 ? "가입하고 추천 보기" : "다음"}
           </Button>
         </div>
