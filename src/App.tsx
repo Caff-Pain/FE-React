@@ -4,8 +4,11 @@ import { Footer } from "./components/layout/Footer";
 import { Header } from "./components/layout/Header";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { LoginPage } from "./features/auth/LoginPage";
+import { RequireAuth } from "./features/auth/RequireAuth";
 import { SignupPage } from "./features/auth/SignupPage";
+import { RecommendPage } from "./features/recommend/RecommendPage";
 import { ContactPage } from "./features/site/ContactPage";
+import { HomePage } from "./features/site/HomePage";
 import { AboutPage, CriteriaPage, FaqPage, NotFoundPage } from "./features/site/InfoPages";
 import { PrivacyPage, TermsPage } from "./features/site/LegalPages";
 
@@ -26,7 +29,7 @@ export function App() {
       <Header />
       <main id="main" className="min-h-[60vh]">
         <Routes>
-          <Route path="/" element={<AboutPage />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/criteria" element={<CriteriaPage />} />
           <Route path="/faq" element={<FaqPage />} />
@@ -35,6 +38,14 @@ export function App() {
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route
+            path="/app"
+            element={
+              <RequireAuth>
+                <RecommendPage />
+              </RequireAuth>
+            }
+          />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
